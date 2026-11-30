@@ -261,6 +261,7 @@ export class AuthService {
       user = await this.usersService.findOne({ email })
 
       if (!user) {
+        this.assertRegistrationAllowed()
         // Attribution is sent on every sign-in, applied only to a new account.
         user = await this.usersService.create({
           name,
@@ -336,7 +337,18 @@ export class AuthService {
     return { user, isNewUser }
   }
 
+  private assertRegistrationAllowed(): void {
+    if (process.env.DISABLE_REGISTRATION?.trim().toLowerCase() === 'true') {
+      throw new HttpException(
+        { error: 'New account registration is disabled' },
+        HttpStatus.FORBIDDEN,
+      )
+    }
+  }
+
   async register(userData: any, requestContext?: RequestContext) {
+    this.assertRegistrationAllowed()
+
     await this.turnstileService.verify(userData.turnstileToken)
 
     if (typeof userData.email !== 'string') {
